@@ -8,6 +8,8 @@ from enum import EnumType
 from enum import unique
 from typing import Optional
 
+from pydantic import AwareDatetime
+from pydantic import NaiveDatetime
 from sqlmodel import desc
 from sqlmodel import Field
 from sqlmodel import Index
@@ -111,7 +113,7 @@ def _col_type_to_db(col_type: type | EnumType) -> ColType:
         return ColType.FLOAT
     if issubclass(str, col_type):
         return ColType.STR
-    if issubclass(datetime, col_type):
+    if col_type in (NaiveDatetime, AwareDatetime) or issubclass(datetime, col_type):
         return ColType.DATE
     return ColType.ENUM
 

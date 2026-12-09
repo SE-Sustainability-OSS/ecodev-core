@@ -135,7 +135,9 @@ def _value_comparator(v: Any, to_update: Any) -> bool:
     """
     Performs a comparison between the value in db and the value to be upserted
     """
-    return v.date() != to_update.date() if isinstance(v, datetime) else v != to_update
+    return v.date() != to_update.date() if (isinstance(v, datetime)
+                                            and isinstance(to_update, datetime)
+                                            ) else v != to_update
 
 
 def upsert_deletor(values: SQLModel, session: Session):
