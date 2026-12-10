@@ -5,7 +5,7 @@ services:
   ecodev_core:
     image: ecodev_core:latest
     restart: always
-    container_name: ecodev_core
+    container_name: ecodev_corr
     command: jupyter notebook --no-browser --ip 0.0.0.0 --allow-root --port 80 --NotebookApp.token='${jupyter_token}'
     environment:
       TZ: Europe/Paris
