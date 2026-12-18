@@ -11,6 +11,8 @@ from sqlmodel import Index
 from sqlmodel import SQLModel
 
 from ecodev_core.date_utils import utc_now
+from ecodev_core.db_upsertion import field
+from ecodev_core.db_upsertion import sfield
 
 
 class RemoteActivity(SQLModel, table=True):  # type: ignore
@@ -21,17 +23,19 @@ class RemoteActivity(SQLModel, table=True):  # type: ignore
     `granularity` is 'hour' or 'month', matching the ActivityExport wire format.
     `unique_users` is pre-aggregated server-side — no user identity is stored here.
     `ingested_at` records when the row was last written, for debugging.
+
+    NOTE: Key columns are sfield so ecodev_core upsert_data matches existing rows on them.
     """
     __tablename__ = 'remote_activity'
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    application: str = Field(index=True)
-    granularity: str = Field(index=True)
-    period_start: datetime = Field(index=True)
-    method: str = Field(default='', index=True)
-    activity_count: int
-    unique_users: int
-    ingested_at: datetime = Field(default_factory=utc_now)
+    application: str = sfield(index=True)
+    granularity: str = sfield(index=True)
+    period_start: datetime = sfield(index=True)
+    method: str = sfield(default='', index=True)
+    activity_count: int = field()
+    unique_users: int = field()
+    ingested_at: datetime = field(default_factory=utc_now)
 
 
 class RemoteUserActivity(SQLModel, table=True):  # type: ignore
@@ -41,9 +45,9 @@ class RemoteUserActivity(SQLModel, table=True):  # type: ignore
     Keyed on (application, period_start, user_key). Counting distinct `user_key` over
     any window and any set of applications gives a true people count.
 
-    NOTE: The unique index keeps a single row for one person on one day. Ingest
-    deletes that window and inserts again, so a second insert that misses the
-    delete would otherwise store the same activity twice.
+    NOTE: The unique index is the database guard for one row per person per day.
+    Ingest writes through ecodev_core upsert_data, which updates the existing row
+    (key columns are sfield) instead of inserting a duplicate.
     """
     __tablename__ = 'remote_user_activity'
     __table_args__ = (
@@ -57,11 +61,11 @@ class RemoteUserActivity(SQLModel, table=True):  # type: ignore
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    application: str = Field(index=True)
-    period_start: datetime = Field(index=True)
-    user_key: str = Field(index=True)
-    activity_count: int
-    ingested_at: datetime = Field(default_factory=utc_now)
+    application: str = sfield(index=True)
+    period_start: datetime = sfield(index=True)
+    user_key: str = sfield(index=True)
+    activity_count: int = field()
+    ingested_at: datetime = field(default_factory=utc_now)
 
 
 class RemoteAppProject(SQLModel, table=True):  # type: ignore

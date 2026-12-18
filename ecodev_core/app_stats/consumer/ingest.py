@@ -1,10 +1,9 @@
 """
 Insertors and deletors for remotely ingested stats data.
 
-The ingest pattern is: delete, then upsert.  Both the delete and the upsert must
-receive the same `from_date` and `granularity` that were passed to `fetch_activities`,
-so the delete scope matches the fetch scope exactly and repeated runs replace identical
-rows rather than duplicating them (idempotent).
+Upserts go through ecodev_core upsert_data, so repeated runs update identical rows
+instead of duplicating them. The optional delete removes lookback rows the producer
+no longer returns; it must receive the same `from_date` and `granularity` as the fetch.
 """
 from datetime import datetime
 
@@ -21,6 +20,7 @@ from ecodev_core.app_stats.contract import ProjectExport
 from ecodev_core.app_stats.contract import UserActivityExport
 from ecodev_core.date_utils import as_utc
 from ecodev_core.date_utils import utc_now
+from ecodev_core.db_upsertion import upsert_data
 
 
 def delete_lookback_activities(
@@ -67,10 +67,13 @@ def upsert_remote_activities(
         granularity: str = HOUR_GRAIN,
 ) -> None:
     """
-    Inserts remote activity rows.  Call after `delete_lookback_activities` to avoid duplicates.
+    Upserts remote activity rows on (application, granularity, period_start, method).
+
+    NOTE: Existing keys are updated in place, so repeated calls never duplicate rows.
+    Rows the producer no longer returns are not removed here; `delete_lookback_activities` does that.
     """
     ingested_at = utc_now()
-    session.add_all([
+    upsert_data([
         RemoteActivity(
             application=application,
             granularity=granularity,
@@ -81,8 +84,7 @@ def upsert_remote_activities(
             ingested_at=ingested_at,
         )
         for item in activities
-    ])
-    session.commit()
+    ], session, raw_db_schema=RemoteActivity)
 
 
 def delete_lookback_user_activities(
@@ -108,11 +110,13 @@ def upsert_remote_user_activities(
         rows: list[UserActivityExport],
 ) -> None:
     """
-    Inserts remote per-person day rows. Call after `delete_lookback_user_activities`.
+    Upserts remote per-person day rows on (application, period_start, user_key).
 
     The registry name is stored as `application`, matching RemoteActivity rows.
     Rows split by a producer's internal application labels are combined because
     those labels collapse to the same registry application.
+
+    NOTE: Existing person-day rows are updated in place instead of duplicated.
     """
     activity_counts: dict[tuple[datetime, str], int] = {}
     for item in rows:
@@ -123,7 +127,7 @@ def upsert_remote_user_activities(
         activity_counts[key] = activity_counts.get(key, 0) + item.activity_count
 
     ingested_at = utc_now()
-    session.add_all([
+    upsert_data([
         RemoteUserActivity(
             application=application,
             period_start=period_start,
@@ -132,8 +136,7 @@ def upsert_remote_user_activities(
             ingested_at=ingested_at,
         )
         for (period_start, user_key), activity_count in activity_counts.items()
-    ])
-    session.commit()
+    ], session, raw_db_schema=RemoteUserActivity)
 
 
 def upsert_remote_projects(
