@@ -46,7 +46,8 @@ class RemoteUserActivity(SQLModel, table=True):  # type: ignore
     any window and any set of applications gives a true people count.
 
     NOTE: The unique index is the database guard for one row per person per day.
-    Ingest writes through ecodev_core upsert_data, which updates the existing row
+    Ingest writes through ecodev_core upsert_data, which updates 
+    the existing row
     (key columns are sfield) instead of inserting a duplicate.
     """
     __tablename__ = 'remote_user_activity'
