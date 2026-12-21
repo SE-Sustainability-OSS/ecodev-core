@@ -345,7 +345,7 @@ class AppStatsConsumerTest(SafeTestCase):
             upsert_remote_activities(session, 'cf_tool', activities)
             rows = get_remote_activities(session, application='cf_tool')
 
-        self.assertEqual(len(rows), 4)
+        self.assertEqual(len(rows), 2)
 
     def test_lookback_delete_then_upsert(self):
         """

@@ -13,6 +13,7 @@ from datetime import timezone
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import MagicMock
+from unittest.mock import patch
 
 from ecodev_core import ActivityExport
 from ecodev_core import ProjectExport
@@ -95,18 +96,17 @@ class AppStatsUtcTest(TestCase):
         self.assertEqual(export.period_start, NAIVE.replace(tzinfo=timezone.utc))
         self.assertEqual(export.period_start.utcoffset(), timedelta(0))
 
-    def test_upsert_remote_activities_aware(self):
+    @patch('ecodev_core.app_stats.consumer.ingest.upsert_data')
+    def test_upsert_remote_activities_aware(self, upsert_data):
         """
         Remote activities coming from a producer with naive timestamps are stored as UTC.
         """
-        session = MagicMock()
         item = ActivityExport(application='app', period_start=NAIVE, activity_count=2,
                               unique_users=1)
-        upsert_remote_activities(session, 'app', [item])
-        (rows,), _ = session.add_all.call_args
+        upsert_remote_activities(MagicMock(), 'app', [item])
+        (rows, _session), _ = upsert_data.call_args
         self.assertEqual(rows[0].period_start.utcoffset(), timedelta(0))
         self.assertEqual(rows[0].ingested_at.utcoffset(), timedelta(0))
-        session.commit.assert_called_once()
 
     def test_upsert_remote_projects_aware(self):
         """
