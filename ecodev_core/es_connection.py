@@ -14,6 +14,7 @@ from ecodev_core.settings import SETTINGS
 ES_CLIENT: Union[Elasticsearch, None] = None
 log = logger_get(__name__)
 ES_BATCH_SIZE = 5000
+ES_REQUEST_TIMEOUT = 120
 
 
 def get_es_client():
@@ -26,8 +27,11 @@ def get_es_client():
     port = SETTINGS.elastic_search.port
     user = SETTINGS.elastic_search.user
     password = SETTINGS.elastic_search.password
+    log.info(f'host: {host}, port: {port}, user: {user}, password: {password}')
     if ES_CLIENT is None:
-        ES_CLIENT = Elasticsearch(f'http://{host}:{port}/', basic_auth=[user, password])
+        ES_CLIENT = Elasticsearch(f'http://{host}:{port}/',
+                                  basic_auth=[user, password],
+                                  request_timeout=ES_REQUEST_TIMEOUT)
 
     return ES_CLIENT
 
